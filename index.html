@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Open Career Compass</title>
+<meta name="claude:search" content="An open, private career-exploration tool for teenagers, in Vietnamese and English. Students rate 30 everyday activities, pick strengths, and get a compass-rose chart of six interest areas with a plain explanation of which answers led to each suggestion. Works offline, needs no account and stores answers only in the browser. Also called a career quiz, interest inventory or RIASEC-style self-assessment.">
+<meta name="theme-color" content="#ffd84d">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+/* VOICE: warm, plain, respectful of a 13–18 year old; never labels, always explains.
+   IDEA: a pocket compass. Six directions = six interest areas; the student holds it.
+   PICTURE: an SVG compass rose whose petals grow with the student's own answers.
+   COLOUR and TYPE: one sunny yellow field, near-black ink, one sharp blue for actions; system sans (works offline, full Vietnamese).
+   LAYOUT: one calm phone column, one question per screen, results as a rose then readable cards. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121314);--ink:light-dark(#15171b,#f0efe9);--soft:light-dark(#5a5e66,#b3b4ad);--line:light-dark(#e4e4df,#2c2e31);--field:light-dark(#ffd84d,#2b2610);--fieldInk:light-dark(#15171b,#ffe27a);--acc:light-dark(#1f4fd1,#9db6ff);--accInk:light-dark(#ffffff,#0d1430);--card:light-dark(#f6f6f2,#1b1d1f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.12;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,7vw,44px)}h2{font-size:clamp(22px,5vw,28px)}h3{font-size:18px}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;border-radius:12px}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:0 max(5vw,16px)}
+.btn{background:var(--acc);color:var(--accInk);border:0;padding:12px 22px;font-weight:650}
+.ghost{background:transparent;border:1.5px solid var(--line);padding:10px 18px}
+.muted{color:var(--soft)}.small{font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--field);color:var(--fieldInk)}
+.bar{display:flex;align-items:center;gap:10px;padding:10px 0}
+.bar b{font-size:15px;flex:1}
+.lang{display:flex;border:1.5px solid currentColor;border-radius:12px;overflow:hidden}
+.lang button{border:0;border-radius:0;background:transparent;padding:0 14px;min-height:40px;font-weight:650;font-size:14px}
+.lang button[aria-pressed=true]{background:var(--fieldInk);color:var(--field)}
+</style>
+<header class="top"><div class="wrap bar">
+  <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 4l3 9-3 9-3-9z" fill="currentColor"/></svg>
+  <b id="brand"></b>
+  <div class="lang" role="group" aria-label="Language"><button data-lang="vi">VI</button><button data-lang="en">EN</button></div>
+</div></header>
+
+<style>
+.hero{background:var(--field);color:var(--fieldInk);padding:8px 0 36px}
+.hero .wrap{display:grid;gap:18px}
+.rose0{width:min(300px,78vw);justify-self:center}
+.hero p{font-size:17px;max-width:34em;margin:0}
+.promise{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.promise li{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+.promise li::before{content:"";flex:none;width:10px;height:10px;margin-top:7px;border-radius:50%;background:currentColor}
+</style>
+<section id="vIntro">
+  <div class="hero"><div class="wrap">
+    <svg class="rose0" viewBox="0 0 300 300" aria-hidden="true" id="introRose"></svg>
+    <h1 id="t_introH"></h1>
+    <p id="t_introP"></p>
+    <ul class="promise" id="t_promise"></ul>
+    <div><button class="btn" id="startBtn"></button> <button class="ghost" id="resumeBtn" hidden></button></div>
+  </div></div>
+</section>
+
+<style>
+.quiz{padding-block:28px 40px}
+.prog{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin-bottom:6px}
+.prog i{display:block;height:100%;background:var(--acc);width:0;transition:width .25s}
+.qtext{font-size:clamp(22px,5.4vw,28px);font-weight:650;line-height:1.25;margin:22px 0 20px;min-height:3.8em}
+.scale{display:grid;gap:10px}
+.scale button{display:flex;align-items:center;gap:12px;text-align:start;background:var(--card);border:1.5px solid var(--line);padding:12px 16px;font-size:17px}
+.scale button .dot{flex:none;display:inline-flex;gap:3px}
+.scale button .dot i{width:9px;height:9px;border-radius:50%;background:var(--line)}
+.scale button .dot i.on{background:var(--acc)}
+.scale button[aria-pressed=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
+.scale .untried{background:transparent;border-style:dashed;font-size:15px}
+.qnav{display:flex;justify-content:space-between;margin-top:20px}
+</style>
+<section id="vQuiz" hidden><div class="wrap quiz">
+  <div class="prog"><i id="progBar"></i></div>
+  <div class="small muted" id="progTxt"></div>
+  <div class="qtext" id="qText" aria-live="polite"></div>
+  <div class="scale" id="scale"></div>
+  <div class="qnav"><button class="ghost" id="backBtn"></button><button class="ghost" id="skipBtn"></button></div>
+</div></section>
+
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0 26px}
+.chips button{background:var(--card);border:1.5px solid var(--line);padding:8px 16px;font-size:16px;border-radius:999px}
+.chips button[aria-pressed=true]{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+</style>
+<section id="vStr" hidden><div class="wrap quiz">
+  <h2 id="t_strH"></h2>
+  <p class="muted" id="t_strP"></p>
+  <div class="chips" id="chips"></div>
+  <div class="qnav"><button class="ghost" id="strBack"></button><button class="btn" id="strNext"></button></div>
+</div></section>
+
+<style>
+.res{padding-block:28px 12px}
+.roseBox{background:var(--field);color:var(--fieldInk);border-radius:20px;padding:12px;margin:14px 0 8px}
+.roseBox svg{display:block;width:100%;max-width:380px;margin:0 auto}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:13px;padding:4px 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+.card h3{display:flex;align-items:center;gap:10px}
+.card h3 i{flex:none;width:14px;height:14px;border-radius:4px}
+.meter{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:4px 0 12px}
+.meter i{display:block;height:100%}
+.why{margin:6px 0 10px;padding-inline-start:20px}
+.why li{margin:3px 0}
+.paths{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+.paths span{border:1.5px solid var(--line);border-radius:999px;padding:4px 12px;font-size:15px}
+.note{border-inline-start:4px solid var(--acc);padding:4px 0 4px 14px;margin:18px 0}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 8px}
+.toast{min-height:1.5em;font-size:14px}
+</style>
+<section id="vRes" hidden><div class="wrap res">
+  <h2 id="t_resH"></h2>
+  <p class="muted" id="t_resP"></p>
+  <div class="roseBox"><svg viewBox="0 0 360 340" id="rose" role="img"></svg><div class="legend" id="legend"></div></div>
+  <div id="topCards"></div>
+  <div class="card" id="comboCard"></div>
+  <div class="card" id="askCard"></div>
+  <p class="note" id="uncertain"></p>
+  <div class="acts">
+    <button class="btn" id="copyBtn"></button>
+    <button class="ghost" id="dlBtn"></button>
+    <button class="ghost" id="redoBtn"></button>
+    <button class="ghost" id="wipeBtn"></button>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="card" id="confirmBox" hidden>
+    <p id="t_wipeQ"></p>
+    <button class="btn" id="wipeYes"></button> <button class="ghost" id="wipeNo"></button>
+  </div>
+</div></section>
+
+<style>
+footer{border-top:1px solid var(--line);margin-top:20px;padding:20px 0 32px;font-size:13px;color:var(--soft)}
+footer p{margin:0 0 6px}
+</style>
+<footer><div class="wrap"><p id="t_foot1"></p><p id="t_foot2"></p></div></footer>
+
+<script>
+{
+const G = [
+ {id:"R",c:"#e8743b",vi:"Làm bằng tay & kỹ thuật",en:"Hands-on & technical",sv:"Thực hành",se:"Hands-on"},
+ {id:"I",c:"#2f8fd8",vi:"Tìm hiểu & giải đố",en:"Investigating & puzzles",sv:"Tìm hiểu",se:"Investigate"},
+ {id:"A",c:"#c64fb0",vi:"Sáng tạo & thể hiện",en:"Creating & expressing",sv:"Sáng tạo",se:"Create"},
+ {id:"S",c:"#2fa66a",vi:"Giúp đỡ & kết nối",en:"Helping & connecting",sv:"Giúp đỡ",se:"Help"},
+ {id:"E",c:"#d9a400",vi:"Dẫn dắt & khởi xướng",en:"Leading & starting things",sv:"Dẫn dắt",se:"Lead"},
+ {id:"C",c:"#6b5bd6",vi:"Sắp xếp & chính xác",en:"Organising & precision",sv:"Sắp xếp",se:"Organise"}
+];
+const Q = [
+ ["R1","R","Lắp ráp hoặc sửa một đồ vật như xe đạp, quạt, đồ chơi.","Assemble or fix something like a bicycle, a fan or a toy."],
+ ["I1","I","Tìm hiểu vì sao một hiện tượng tự nhiên xảy ra.","Find out why something in nature happens."],
+ ["A1","A","Vẽ, thiết kế poster hoặc trang trí một không gian.","Draw, design a poster or decorate a space."],
+ ["S1","S","Giảng lại bài cho một bạn chưa hiểu.","Explain a lesson to a classmate who is stuck."],
+ ["E1","E","Đứng ra tổ chức một sự kiện cho lớp.","Organise an event for your class."],
+ ["C1","C","Lập kế hoạch học tập và làm đúng theo kế hoạch.","Make a study plan and stick to it."],
+ ["R2","R","Trồng cây, chăm vườn hoặc chăm sóc vật nuôi.","Grow plants, garden or look after animals."],
+ ["I2","I","Giải một bài toán khó hoặc một câu đố logic.","Solve a hard maths problem or a logic puzzle."],
+ ["A2","A","Viết truyện, thơ, bài blog hoặc kịch bản.","Write stories, poems, blog posts or scripts."],
+ ["S2","S","Lắng nghe khi bạn bè có chuyện buồn.","Listen when a friend is going through a hard time."],
+ ["E2","E","Thuyết phục người khác ủng hộ ý tưởng của em.","Persuade others to back your idea."],
+ ["C2","C","Sắp xếp góc học tập và tài liệu cho gọn gàng.","Keep your desk and files tidy and in order."],
+ ["R3","R","Nấu một món ăn theo cách của riêng em.","Cook a dish your own way."],
+ ["I3","I","Làm thí nghiệm và ghi lại kết quả.","Run an experiment and record the results."],
+ ["A3","A","Quay, dựng video hoặc chụp ảnh.","Film and edit videos or take photos."],
+ ["S3","S","Tham gia tình nguyện, giúp người gặp khó khăn.","Volunteer to help people in need."],
+ ["E3","E","Bán một món đồ hoặc thử kinh doanh nhỏ.","Sell something or try a small business."],
+ ["C3","C","Ghi chép chi tiêu hoặc quản lý quỹ lớp.","Track spending or manage the class fund."],
+ ["R4","R","Dùng dụng cụ để làm ra một sản phẩm thật: đồ gỗ, mô hình, đồ thủ công.","Use tools to make a real object: woodwork, a model, a craft."],
+ ["I4","I","Đọc và so sánh nhiều nguồn để biết điều gì là đúng.","Read and compare sources to work out what is true."],
+ ["A4","A","Hát, chơi nhạc cụ, nhảy hoặc diễn kịch.","Sing, play an instrument, dance or act."],
+ ["S4","S","Chăm sóc em nhỏ hoặc người lớn tuổi trong nhà.","Look after younger children or older relatives at home."],
+ ["E4","E","Phát biểu, thuyết trình trước đông người.","Speak or present in front of a group."],
+ ["C4","C","Nhập và kiểm tra số liệu trong bảng tính.","Enter and check data in a spreadsheet."],
+ ["R5","R","Làm việc ngoài trời, vận động nhiều thay vì ngồi một chỗ.","Work outdoors and move around rather than sit still."],
+ ["I5","I","Tìm hiểu một ứng dụng hay cỗ máy hoạt động bên trong ra sao.","Figure out how an app or a machine works inside."],
+ ["A5","A","Nghĩ ra một ý tưởng chưa ai làm.","Come up with an idea nobody has tried."],
+ ["S5","S","Giúp hai người đang bất đồng hiểu nhau.","Help two people who disagree understand each other."],
+ ["E5","E","Làm nhóm trưởng và chia việc cho cả nhóm.","Lead a team and share out the work."],
+ ["C5","C","Soát lại bài của mình để tìm lỗi sai.","Check your own work for mistakes."]
+];
+const SCALE = [
+ [3,"Rất thích","Love it"],[2,"Khá thích","Quite like it"],[1,"Hơi thích","A little"],[0,"Không thích","Not for me"]
+];
+const STR = [
+ ["R","Khéo tay, làm ra được đồ vật","Good with my hands"],["R","Bền bỉ với việc vận động","Stamina for physical work"],
+ ["I","Hỏi \"tại sao\" đến cùng","I keep asking why"],["I","Nhanh nhận ra quy luật","I spot patterns quickly"],
+ ["A","Có nhiều ý tưởng mới","Full of new ideas"],["A","Nhạy với màu sắc, âm thanh, câu chữ","A feel for colour, sound or words"],
+ ["S","Bạn bè hay tìm đến em để tâm sự","Friends come to me to talk"],["S","Kiên nhẫn khi giải thích","Patient when explaining"],
+ ["E","Dám đứng ra nhận việc","I step up first"],["E","Nói chuyện có sức thuyết phục","I can persuade people"],
+ ["C","Cẩn thận, ít sai sót","Careful, few mistakes"],["C","Đúng hẹn, giữ được kế hoạch","On time, I keep to plans"]
+];
+const PATHS = {
+ R:[["Cơ khí, cơ điện tử, ô tô","Mechanical & mechatronics"],["Nông nghiệp công nghệ cao","High-tech agriculture"],["Đầu bếp, công nghệ thực phẩm","Chef & food technology"],["Kỹ thuật xây dựng","Civil engineering"]],
+ I:[["Khoa học dữ liệu","Data science"],["Y dược, xét nghiệm","Medicine & lab science"],["Khoa học môi trường","Environmental science"],["Kỹ sư phần mềm","Software engineering"]],
+ A:[["Thiết kế đồ hoạ, UX","Graphic & UX design"],["Truyền thông, sản xuất nội dung","Media & content"],["Kiến trúc","Architecture"],["Âm nhạc, biểu diễn","Music & performing arts"]],
+ S:[["Sư phạm","Teaching"],["Điều dưỡng, công tác xã hội","Nursing & social work"],["Tâm lý học","Psychology"],["Nhân sự","People & HR"]],
+ E:[["Khởi nghiệp, kinh doanh","Start-ups & business"],["Marketing","Marketing"],["Luật","Law"],["Sự kiện, du lịch","Events & tourism"]],
+ C:[["Kế toán, kiểm toán","Accounting & audit"],["Logistics, chuỗi cung ứng","Logistics & supply chain"],["Quản trị văn phòng","Office administration"],["Tài chính, ngân hàng","Finance & banking"]]
+};
+const COMBO = {
+ RI:["Kỹ thuật robot","Robotics"],RA:["Thiết kế sản phẩm, nội thất","Product & interior design"],RS:["Vật lý trị liệu","Physiotherapy"],
+ RE:["Mở xưởng hoặc trang trại riêng","Running a workshop or farm"],RC:["Kiểm soát chất lượng","Quality control"],
+ IA:["Nghiên cứu trải nghiệm người dùng","UX research"],IS:["Bác sĩ, y tế cộng đồng","Medicine & public health"],IE:["Khởi nghiệp công nghệ","Tech start-ups"],
+ IC:["Phân tích dữ liệu","Data analysis"],AS:["Giáo dục nghệ thuật","Arts education"],AE:["Quảng cáo sáng tạo","Creative advertising"],
+ AC:["Biên tập, xuất bản","Editing & publishing"],SE:["Quản lý dự án cộng đồng","Community projects"],SC:["Quản lý trường học, bệnh viện","School or hospital administration"],
+ EC:["Quản lý tài chính doanh nghiệp","Business finance"]
+};
+const TRY = {
+ R:["Tự sửa hoặc làm một món đồ nhỏ, chụp ảnh trước và sau.","Fix or make one small thing and photograph it before and after."],
+ I:["Chọn một câu hỏi \"vì sao\" và tìm câu trả lời từ 3 nguồn khác nhau.","Pick one \"why\" question and answer it from three different sources."],
+ A:["Làm một sản phẩm trong 1 giờ: một bức vẽ, một video 30 giây hoặc một bài thơ.","Make something in one hour: a drawing, a 30-second video or a poem."],
+ S:["Giúp một người trong tuần này và ghi lại em cảm thấy thế nào.","Help one person this week and note how it felt."],
+ E:["Đề xuất một việc nhỏ cho lớp và rủ 2 bạn cùng làm.","Suggest one small project to your class and get two friends to join."],
+ C:["Lập kế hoạch cho tuần tới, cuối tuần tự xem làm được bao nhiêu.","Plan next week, then check at the weekend how much you did."]
+};
+const T = {
+ brand:["La bàn nghề nghiệp mở","Open Career Compass"],
+ introH:["La bàn của em, do em cầm","Your compass. You hold it."],
+ introP:["Trả lời 30 câu ngắn về những việc em thích làm. La bàn sẽ chỉ ra các hướng đáng khám phá và giải thích vì sao. Nó không chọn nghề thay em.","Answer 30 short questions about things you enjoy. The compass shows directions worth exploring and explains why. It never chooses a career for you."],
+ promise:[["Không cần tài khoản, không cần số điện thoại.","Không gửi câu trả lời đi đâu: mọi thứ nằm trên máy của em.","Em có thể xoá hết dữ liệu bất cứ lúc nào."],["No account, no phone number.","Your answers never leave this device.","You can delete everything at any time."]],
+ start:["Bắt đầu (khoảng 5 phút)","Start (about 5 minutes)"],
+ resume:["Làm tiếp","Continue"],
+ qOf:["Câu {a}/{b} · Em thích làm việc này đến mức nào?","Question {a} of {b} · How much do you enjoy this?"],
+ untried:["Em chưa thử việc này bao giờ","I've never tried this"],
+ back:["Quay lại","Back"],skip:["Bỏ qua","Skip"],
+ strH:["Em thấy mình làm tốt điều gì?","What are you good at?"],
+ strP:["Chọn bao nhiêu cũng được, kể cả không chọn. Hãy nghĩ tới những lần thầy cô, bạn bè hay gia đình khen em.","Pick as many as you like, or none. Think of times a teacher, friend or family member praised you."],
+ seeRes:["Xem la bàn của em","See my compass"],
+ resH:["La bàn của em hôm nay","Your compass today"],
+ resP:["Cánh càng dài, em càng thích nhóm việc đó. Đây là gợi ý để khám phá, không phải nhãn cố định.","The longer the petal, the more you enjoy that kind of work. These are directions to explore, not a fixed label."],
+ why:["Vì em đã chọn:","Because you said:"],
+ youLove:["Rất thích","Love it"],youLike:["Khá thích","Quite like it"],youGood:["Em làm tốt","Good at"],
+ paths:["Một số hướng đi để tìm hiểu:","Some paths to look into:"],
+ tryW:["Thử trong tuần này:","Try this week:"],
+ comboH:["Hướng đi kết hợp","A path that combines both"],
+ comboP:["Hai nhóm mạnh nhất của em gặp nhau ở: ","Your two strongest areas meet in: "],
+ comboAlt:["Một hướng em có thể chưa nghĩ tới: ","A direction you may not have considered: "],
+ forAll:["Mọi hướng đi ở đây dành cho mọi bạn, bất kể em là nam hay nữ, và bất kể gia đình đang mong em theo nghề gì.","Every path here is open to everyone, whatever your gender and whatever your family expects."],
+ askH:["Câu hỏi để em hỏi thầy cô, cha mẹ","Questions to ask a teacher or parent"],
+ ask:[["Hồi bằng tuổi con, thầy/cô/bố/mẹ thích làm việc gì nhất?","Một ngày làm việc của người trong nghề này trông như thế nào?","Con có thể thử việc này ở đâu trước khi chọn ngành?","Điều gì từng làm thầy/cô/bố/mẹ đổi ý về nghề nghiệp?"],["When you were my age, what did you enjoy most?","What does a normal working day look like in this job?","Where could I try this before choosing a course?","What once made you change your mind about a career?"]],
+ unc:["Kết quả dựa trên câu trả lời của em hôm nay. Sở thích thay đổi khi em thử thêm việc mới, nên hãy làm lại sau vài tháng.","This is based on your answers today. Interests change as you try new things, so come back in a few months."],
+ uncLow:[" Em chưa thử {n} việc trong danh sách, nên một số hướng còn chưa chắc. Thử thêm sẽ làm la bàn chính xác hơn."," You haven't tried {n} of the activities yet, so some directions are uncertain. Trying more will sharpen the compass."],
+ copy:["Sao chép kết quả","Copy my results"],dl:["Tải kết quả về","Download results"],redo:["Làm lại từ đầu","Start again"],wipe:["Xoá dữ liệu của em","Delete my data"],
+ copied:["Đã sao chép. Em có thể dán vào ghi chú hoặc gửi cho người em tin.","Copied. Paste it into your notes or send it to someone you trust."],
+ copyFail:["Máy không cho sao chép. Em có thể chụp màn hình thay thế.","Copying isn't allowed here. You can take a screenshot instead."],
+ wipeQ:["Xoá toàn bộ câu trả lời trên máy này? Không khôi phục được.","Delete all answers on this device? This can't be undone."],
+ yes:["Xoá","Delete"],no:["Giữ lại","Keep"],
+ wiped:["Đã xoá. Trên máy không còn câu trả lời nào.","Deleted. No answers are left on this device."],
+ foot1:["Bản mẫu v0.1 · Nguyễn Thị Hồng Nhạn · Mã nguồn MIT · Nội dung CC BY 4.0","Prototype v0.1 · Nguyen Thi Hong Nhan · Code MIT · Content CC BY 4.0"],
+ foot2:["Công cụ này không thu thập dữ liệu và không liên kết với dịch vụ trả phí nào.","This tool collects no data and links to no paid service."]
+};
+const KEY="occ.v1";
+let st={lang:"vi",a:{},s:[],i:0};
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);if(o&&typeof o==="object")st=Object.assign(st,o)}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}
+const L=()=>st.lang==="en"?1:0;
+const t=k=>T[k][L()];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const gname=g=>L()?g.en:g.vi;
+
+function score(){
+  const out={};
+  for(const g of G){
+    const its=Q.filter(q=>q[1]===g.id);
+    const rated=its.filter(q=>typeof st.a[q[0]]==="number"&&st.a[q[0]]>=0);
+    const untried=its.filter(q=>st.a[q[0]]===-1).length;
+    const mean=rated.length?rated.reduce((s,q)=>s+st.a[q[0]],0)/rated.length:0;
+    const strs=STR.map((x,i)=>i).filter(i=>STR[i][0]===g.id&&st.s.includes(i)).length;
+    out[g.id]={v:Math.min(100,Math.round(mean/3*100)+strs*8),rated:rated.length,untried,strs};
+  }
+  return out;
+}
+function show(v){for(const id of["vIntro","vQuiz","vStr","vRes"])$(id).hidden=id!==v;window.scrollTo(0,0)}
+
+function rosePath(cx,cy,r0,r,a0,a1){
+  const p=(rr,a)=>[cx+rr*Math.cos(a),cy+rr*Math.sin(a)];
+  const [x1,y1]=p(r0,a0),[x2,y2]=p(r,a0),[x3,y3]=p(r,a1),[x4,y4]=p(r0,a1);
+  return `M${x1.toFixed(1)},${y1.toFixed(1)}L${x2.toFixed(1)},${y2.toFixed(1)}A${r},${r} 0 0 1 ${x3.toFixed(1)},${y3.toFixed(1)}L${x4.toFixed(1)},${y4.toFixed(1)}A${r0},${r0} 0 0 0 ${x1.toFixed(1)},${y1.toFixed(1)}Z`;
+}
+function drawRose(svg,vals,w,h,labels){
+  const cx=w/2,cy=h/2,R=Math.min(w,h)/2-(labels?54:10),r0=14;
+  const step=Math.PI*2/6;let s="";
+  for(const f of [.33,.66,1])s+=`<circle cx="${cx}" cy="${cy}" r="${(r0+(R-r0)*f).toFixed(1)}" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-dasharray="3 4"/>`;
+  G.forEach((g,i)=>{
+    const a0=-Math.PI/2-step/2+i*step+0.04,a1=a0+step-0.08;
+    const v=vals[g.id];
+    s+=`<path d="${rosePath(cx,cy,r0,r0+(R-r0)*Math.max(.06,v/100),a0,a1)}" fill="${g.c}" fill-opacity=".92"/>`;
+    if(labels){
+      const am=(a0+a1)/2,lx=cx+(R+24)*Math.cos(am),ly=cy+(R+24)*Math.sin(am);
+      const anchor=Math.abs(Math.cos(am))<.3?"middle":(Math.cos(am)>0?"start":"end");
+      s+=`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" font-size="13" font-weight="650" fill="currentColor">${esc(L()?g.se:g.sv)}</text>`;
+      s+=`<text x="${lx.toFixed(1)}" y="${(ly+16).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" font-size="12" fill="currentColor" fill-opacity=".75">${v}</text>`;
+    }
+  });
+  s+=`<circle cx="${cx}" cy="${cy}" r="${r0-3}" fill="currentColor"/><path d="M${cx},${cy-r0+5}l4,${r0-5}-4,${r0-5}-4,-${r0-5}z" fill="var(--field)"/>`;
+  svg.innerHTML=s;
+}
+
+function renderStatic(){
+  document.documentElement.lang=st.lang;
+  document.querySelectorAll(".lang button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.lang===st.lang)));
+  $("brand").textContent=t("brand");$("t_introH").textContent=t("introH");$("t_introP").textContent=t("introP");
+  $("t_promise").innerHTML=t("promise").map(x=>`<li>${esc(x)}</li>`).join("");
+  $("startBtn").textContent=t("start");$("resumeBtn").textContent=t("resume");
+  $("resumeBtn").hidden=!(Object.keys(st.a).length>0&&Object.keys(st.a).length<Q.length);
+  $("backBtn").textContent=t("back");$("skipBtn").textContent=t("skip");
+  $("t_strH").textContent=t("strH");$("t_strP").textContent=t("strP");$("strBack").textContent=t("back");$("strNext").textContent=t("seeRes");
+  $("t_resH").textContent=t("resH");$("t_resP").textContent=t("resP");
+  $("copyBtn").textContent=t("copy");$("dlBtn").textContent=t("dl");$("dlBtn").hidden=inFrame;$("redoBtn").textContent=t("redo");$("wipeBtn").textContent=t("wipe");
+  $("t_wipeQ").textContent=t("wipeQ");$("wipeYes").textContent=t("yes");$("wipeNo").textContent=t("no");
+  $("t_foot1").textContent=t("foot1");$("t_foot2").textContent=t("foot2");
+  drawRose($("introRose"),{R:78,I:56,A:92,S:64,E:44,C:70},300,300,false);
+}
+function renderQ(){
+  const q=Q[st.i];if(!q)return;
+  $("progBar").style.width=(st.i/Q.length*100)+"%";
+  $("progTxt").textContent=t("qOf").replace("{a}",st.i+1).replace("{b}",Q.length);
+  $("qText").textContent=q[2+L()];
+  const cur=st.a[q[0]];
+  $("scale").innerHTML=SCALE.map(s=>`<button data-v="${s[0]}" aria-pressed="${cur===s[0]}"><span class="dot">${[1,2,3].map(n=>`<i class="${n<=s[0]?"on":""}"></i>`).join("")}</span>${esc(s[1+L()])}</button>`).join("")+
+    `<button class="untried" data-v="-1" aria-pressed="${cur===-1}">${esc(t("untried"))}</button>`;
+  $("backBtn").style.visibility=st.i===0?"hidden":"visible";
+}
+function renderStr(){
+  $("chips").innerHTML=STR.map((x,i)=>`<button data-i="${i}" aria-pressed="${st.s.includes(i)}">${esc(x[1+L()])}</button>`).join("");
+}
+function renderRes(){
+  const sc=score();const vals={};for(const g of G)vals[g.id]=sc[g.id].v;
+  drawRose($("rose"),vals,360,340,true);
+  $("rose").setAttribute("aria-label",G.map(g=>`${gname(g)} ${vals[g.id]}`).join(", "));
+  $("legend").innerHTML=G.map(g=>`<span><i style="background:${g.c}"></i>${esc(gname(g))}</span>`).join("");
+  const order=[...G].sort((a,b)=>vals[b.id]-vals[a.id]);
+  const top=order.slice(0,3).filter((g,i)=>i<2||vals[g.id]>=50);
+  $("topCards").innerHTML=top.map(g=>{
+    const love=Q.filter(q=>q[1]===g.id&&st.a[q[0]]===3).map(q=>`<li><b>${esc(t("youLove"))}:</b> ${esc(q[2+L()])}</li>`);
+    const like=Q.filter(q=>q[1]===g.id&&st.a[q[0]]===2).map(q=>`<li><b>${esc(t("youLike"))}:</b> ${esc(q[2+L()])}</li>`);
+    const good=STR.map((x,i)=>[x,i]).filter(([x,i])=>x[0]===g.id&&st.s.includes(i)).map(([x])=>`<li><b>${esc(t("youGood"))}:</b> ${esc(x[1+L()])}</li>`);
+    const why=[...love,...like,...good].slice(0,5);
+    return `<div class="card"><h3><i style="background:${g.c}"></i>${esc(gname(g))}</h3>
+      <div class="meter"><i style="width:${vals[g.id]}%;background:${g.c}"></i></div>
+      ${why.length?`<div class="small muted">${esc(t("why"))}</div><ul class="why">${why.join("")}</ul>`:""}
+      <div class="small muted">${esc(t("paths"))}</div>
+      <div class="paths">${PATHS[g.id].map(p=>`<span>${esc(p[L()])}</span>`).join("")}</div>
+      <p><b>${esc(t("tryW"))}</b> ${esc(TRY[g.id][L()])}</p></div>`;
+  }).join("");
+  const key=(a,b)=>{const ids=G.map(g=>g.id);return [a,b].sort((x,y)=>ids.indexOf(x)-ids.indexOf(y)).join("")};
+  const c1=COMBO[key(order[0].id,order[1].id)],c2=COMBO[key(order[0].id,order[2].id)];
+  $("comboCard").innerHTML=`<h3>${esc(t("comboH"))}</h3><p>${esc(t("comboP"))}<b>${esc(c1[L()])}</b>.</p><p>${esc(t("comboAlt"))}<b>${esc(c2[L()])}</b>.</p><p class="small muted">${esc(t("forAll"))}</p>`;
+  $("askCard").innerHTML=`<h3>${esc(t("askH"))}</h3><ul class="why">${t("ask").map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+  const un=Object.values(st.a).filter(v=>v===-1).length;
+  $("uncertain").textContent=t("unc")+(un>=5?t("uncLow").replace("{n}",un):"");
+}
+function summary(){
+  const sc=score();const order=[...G].sort((a,b)=>sc[b.id].v-sc[a.id].v);
+  const lines=[t("brand")+" — "+new Date().toLocaleDateString(st.lang==="en"?"en-GB":"vi-VN"),""];
+  for(const g of order)lines.push(`${gname(g)}: ${sc[g.id].v}/100`);
+  lines.push("",t("paths"));
+  for(const g of order.slice(0,2))lines.push(`- ${gname(g)}: ${PATHS[g.id].map(p=>p[L()]).join(", ")}`);
+  lines.push("",t("unc"));return lines.join("\n");
+}
+function toast(m){$("toast").textContent=m}
+
+document.querySelector(".lang").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;st.lang=b.dataset.lang;save();renderStatic();
+  if(!$("vQuiz").hidden)renderQ();if(!$("vStr").hidden)renderStr();if(!$("vRes").hidden)renderRes();});
+$("startBtn").addEventListener("click",()=>{st.a={};st.s=[];st.i=0;save();renderQ();show("vQuiz")});
+$("resumeBtn").addEventListener("click",()=>{st.i=Math.min(st.i,Q.length-1);renderQ();show("vQuiz")});
+$("scale").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  st.a[Q[st.i][0]]=Number(b.dataset.v);
+  if(st.i<Q.length-1){st.i++;save();renderQ()}else{save();renderStr();show("vStr")}});
+$("backBtn").addEventListener("click",()=>{if(st.i>0){st.i--;save();renderQ()}});
+$("skipBtn").addEventListener("click",()=>{if(st.i<Q.length-1){st.i++;save();renderQ()}else{renderStr();show("vStr")}});
+$("chips").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=Number(b.dataset.i);
+  st.s=st.s.includes(i)?st.s.filter(x=>x!==i):[...st.s,i];save();b.setAttribute("aria-pressed",String(st.s.includes(i)))});
+$("strBack").addEventListener("click",()=>{st.i=Q.length-1;renderQ();show("vQuiz")});
+$("strNext").addEventListener("click",()=>{st.done=true;save();renderRes();show("vRes")});
+$("copyBtn").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(summary());toast(t("copied"))}catch(e){toast(t("copyFail"))}});
+$("dlBtn").addEventListener("click",()=>{try{const u=URL.createObjectURL(new Blob([summary()],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download="la-ban-nghe-nghiep.txt";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}catch(e){toast(t("copyFail"))}});
+$("redoBtn").addEventListener("click",()=>{st.a={};st.s=[];st.i=0;st.done=false;save();renderStatic();renderQ();show("vQuiz")});
+$("wipeBtn").addEventListener("click",()=>{$("confirmBox").hidden=false});
+$("wipeNo").addEventListener("click",()=>{$("confirmBox").hidden=true});
+$("wipeYes").addEventListener("click",()=>{const lang=st.lang;try{localStorage.removeItem(KEY)}catch(e){}st={lang,a:{},s:[],i:0};
+  try{localStorage.setItem(KEY,JSON.stringify({lang}))}catch(e){}$("confirmBox").hidden=true;renderStatic();show("vIntro");toast("");
+  $("t_introP").textContent=t("wiped")+" "+t("introP")});
+
+renderStatic();
+if(st.done&&Object.keys(st.a).length){renderRes();show("vRes")}else show("vIntro");
+if(!inFrame&&"serviceWorker" in navigator&&location.protocol==="https:"){try{navigator.serviceWorker.register("sw.js").catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
