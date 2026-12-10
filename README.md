@@ -2,7 +2,7 @@
 
 **An open, private career-exploration tool that Vietnamese students control.**
 
-Live demo: `https://<github-username>.github.io/open-career-compass/` (replace after enabling GitHub Pages)
+Live demo: https://nhancurioovietnam.github.io/open-career-compass/
 
 Open Career Compass helps students aged 13–18 explore what kinds of work they enjoy and which paths are worth looking into. It explains every suggestion and never chooses a career for the student.
 
